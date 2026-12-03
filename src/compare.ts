@@ -9,7 +9,7 @@
 // set a reference for the open photo, and the compare tool shows it in place of
 // the photo as opened.
 
-import type { EditParams } from "./safelight";
+import type { DevelopParams } from "./safelight";
 
 export const COMPARE_REFERENCE = "compare.reference";
 
@@ -22,7 +22,7 @@ export interface CompareReference {
   id: string;
   /** Shown on the Before side. */
   label: string;
-  params: EditParams;
+  params: DevelopParams;
   paramBag: Readonly<Record<string, unknown>>;
 }
 

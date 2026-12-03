@@ -6,7 +6,8 @@
 // What putting a snapshot back would change: every setting, extension value and
 // mask that differs between the edit shown and the snapshot.
 
-import type { Edit, MaskLike } from "./safelight";
+import type { Mask } from "./safelight";
+import type { Edit } from "./snapshots";
 
 /** A core setting ("param") or an extension value ("bag", by qualified key). */
 export interface SettingChange {
@@ -48,7 +49,7 @@ function diffValues(
     .map((key) => ({ kind, key, before: prev[key], after: next[key] }));
 }
 
-function diffMasks(prev: readonly MaskLike[], next: readonly MaskLike[]): Change[] {
+function diffMasks(prev: readonly Mask[], next: readonly Mask[]): Change[] {
   const before = new Map(prev.map((m) => [m.id, m]));
   const after = new Set(next.map((m) => m.id));
   const changes: Change[] = [];

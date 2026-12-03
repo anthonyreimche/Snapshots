@@ -5,9 +5,10 @@ import { describe, expect, it } from "vitest";
 import { changeCount, describeChange, describeSnapshot, settingName } from "../src/format";
 import type { SettingChange } from "../src/diff";
 import type { ParamDescriptor } from "../src/safelight";
+import { descriptor } from "./support/fixtures";
 
 const DESCRIPTORS: Record<string, ParamDescriptor> = {
-  "toneeq.shadows": {
+  "toneeq.shadows": descriptor({
     qualifiedKey: "toneeq.shadows",
     localKey: "shadows",
     stageId: "toneeq",
@@ -15,16 +16,16 @@ const DESCRIPTORS: Record<string, ParamDescriptor> = {
     extensionName: "Tone Equalizer",
     default: 0,
     label: "Shadows",
-  },
-  "glow.radiusPx": {
+  }),
+  "glow.radiusPx": descriptor({
     qualifiedKey: "glow.radiusPx",
     localKey: "radiusPx",
     stageId: "glow",
     stageName: "Glow",
     extensionName: "Glow",
     default: 1,
-  },
-  "glow.glowAmount": {
+  }),
+  "glow.glowAmount": descriptor({
     qualifiedKey: "glow.glowAmount",
     localKey: "glowAmount",
     stageId: "glow",
@@ -32,7 +33,7 @@ const DESCRIPTORS: Record<string, ParamDescriptor> = {
     extensionName: "Glow",
     default: 1,
     label: "Glow amount",
-  },
+  }),
 };
 const describe_ = (key: string) => DESCRIPTORS[key];
 

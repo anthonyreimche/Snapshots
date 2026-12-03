@@ -3,9 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { diffEdits } from "../src/diff";
-import type { Edit } from "../src/safelight";
-
-const step = (params: Edit["params"], paramBag?: Edit["paramBag"]): Edit => ({ params, paramBag });
+import { edit as step } from "./support/fixtures";
 
 const mask = (id: string, name: string, opacity = 100) => ({ id, name, opacity });
 

@@ -13,7 +13,12 @@ come back to it later, however much you change in between.
 - **Compare:** with **Image Comparison** 1.1.0 or later installed, press **⇆**
   beside a snapshot to see it in the before/after split beside the edit shown,
   or hold `\` to flip to it. Press **⇆** again to compare with the original.
-- **Rename** with **✎**, a double-click or F2. **Delete** with **✕**.
+- **Rename** with **✎**, a double-click or F2. **Delete** with **✕**. A
+  double-click renames without putting the snapshot back, so a click waits a
+  moment before it does. Turn off **Double-click a snapshot to rename it** in
+  Preferences ▸ Extensions for a click to put it back at once. The wait is
+  half a second, Windows' default double-click time; if your system's
+  double-click speed is slower, raise **Double-click wait (ms)** there to match.
 
 The snapshot that matches the edit shown is marked, and the others say how many
 settings putting them back would change. Hover one for when it was taken and
@@ -23,7 +28,7 @@ Snapshots are kept per photo in the project's `.safelight` folder, so a virtual
 copy has its own. They aren't part of the edit itself: copying settings,
 presets and exports leave them out.
 
-Needs Safelight 3.2.6 or later.
+Needs Safelight 3.2.9 or later.
 
 ## Development
 
@@ -36,8 +41,8 @@ npm run check    # all three, in that order
 ```
 
 Safelight hands the extension its own React through `api.react`, so the
-bundle never includes React. `src/safelight.d.ts` mirrors the part of the
-app's extension API the extension uses.
+bundle never includes React. `src/safelight.d.ts` is a copy of the app's
+extension types (`extension-types/safelight.d.ts`).
 
 ## Licence
 

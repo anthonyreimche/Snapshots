@@ -4,53 +4,102 @@
 // be preserved in derived versions.
 
 // The Snapshots panel: the open photo's snapshots, oldest first. Click one to
-// put it back, hold it to see it without putting it back, and compare it, rename
-// it or delete it from the buttons beside it.
+// put it back, hold it to see it without putting it back, double-click it to
+// rename it, and compare it, rename it or delete it from the buttons beside it.
 
 import { comparedSnapshot } from "./compare";
 import { diffEdits } from "./diff";
 import { changeCount, describeSnapshot } from "./format";
 import { React, api } from "./rt";
-import type { UiTokens } from "./safelight";
+import type { ListRowAction, SettingsContribution, UITokens } from "./safelight";
 import type { Snapshot } from "./snapshots";
 import { preview, remove, rename, restore, snapshotsStore, take, toggleCompare } from "./store";
 
 export const LIST_CLASS = "snapshots-panel-list";
-export const ITEM_CLASS = "snapshots-panel-item";
 export const ROW_CLASS = "snapshots-panel-row";
-export const LABEL_CLASS = "snapshots-panel-label";
-export const DETAIL_CLASS = "snapshots-panel-detail";
-export const ACTION_CLASS = "snapshots-panel-action";
 export const NOTE_CLASS = "snapshots-panel-note";
 
 /** How long a row is held before it previews instead of being put back. */
 export const HOLD_MS = 250;
 
-/** The panel's look as plain CSS (the app's Tailwind build never scans an
- *  extension). `:where()` keeps every rule at zero specificity, so a stylesheet
- *  that restyles buttons wins over it. The last rule repeats core's
- *  Accessibility ▸ Larger text rule for 11 px text. */
-export function snapshotsCss(t: UiTokens): string {
+/** How long a mouse click waits for a second click, which renames instead of
+ *  putting the snapshot back, by default: Windows' default double-click time.
+ *  A page can't read the system's own setting, so Preferences can change it. */
+export const DOUBLE_CLICK_MS = 500;
+const DOUBLE_CLICK_MIN_MS = 200;
+const DOUBLE_CLICK_MAX_MS = 900;
+
+export const DOUBLE_CLICK_RENAMES = "doubleClickRenames";
+export const DOUBLE_CLICK_WAIT = "doubleClickWaitMs";
+
+export const SNAPSHOTS_SETTINGS: SettingsContribution = {
+  fields: [
+    {
+      key: DOUBLE_CLICK_RENAMES,
+      label: "Double-click a snapshot to rename it",
+      hint: "A click then waits a moment before putting the snapshot back. Off, a click puts it back at once; rename with ✎ or F2.",
+      type: "boolean",
+      default: true,
+    },
+    {
+      key: DOUBLE_CLICK_WAIT,
+      label: "Double-click wait (ms)",
+      hint: "How long a click waits for a second one before putting the snapshot back. Match it to the system's double-click speed.",
+      type: "number",
+      default: DOUBLE_CLICK_MS,
+      min: DOUBLE_CLICK_MIN_MS,
+      max: DOUBLE_CLICK_MAX_MS,
+      step: 50,
+    },
+  ],
+};
+
+/** The panel's layout as plain CSS (the app's Tailwind build never scans an
+ *  extension); the kit's List, ListRow and Text carry its type and the rows'
+ *  tints. `:where()` keeps every rule at zero specificity. A held row keeps
+ *  touch from scrolling the list, so a long press reaches it. */
+export function snapshotsCss(t: Pick<UITokens, "surface3" | "textPrimary">): string {
   return `
-:where(.snapshots-panel) { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.25rem; }
-:where(.${LIST_CLASS}) { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; max-height: 20rem; overflow-y: auto; }
-:where(.${ITEM_CLASS}) { display: flex; align-items: center; gap: 1px; border-radius: 0.25rem; }
-:where(.${ITEM_CLASS}:hover), :where(.${ITEM_CLASS}:focus-within) { background-color: ${t.surface3}; }
-:where(.${ROW_CLASS}) { display: flex; flex: 1; min-width: 0; align-items: baseline; gap: 0.5rem; border-radius: 0.25rem; padding: 0.25rem 0.5rem; background-color: transparent; font-size: 11px; text-align: left; color: ${t.textSecondary}; cursor: pointer; touch-action: none; }
-:where(.${ITEM_CLASS}:hover .${ROW_CLASS}) { color: ${t.textPrimary}; }
-:where(.${ROW_CLASS}[aria-current="true"]) { color: ${t.textPrimary}; box-shadow: inset 2px 0 0 ${t.accent}; }
+:where(.snapshots-panel) { display: flex; flex-direction: column; gap: 0.25rem; }
+:where(.${LIST_CLASS}) { max-height: 20rem; overflow-y: auto; }
+:where(.${ROW_CLASS}) { touch-action: none; }
 :where(.${ROW_CLASS}[data-previewing]) { color: ${t.textPrimary}; background-color: ${t.surface3}; }
-:where(.${LABEL_CLASS}) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-:where(.${DETAIL_CLASS}) { flex: none; color: ${t.textMuted}; font-variant-numeric: tabular-nums; }
-@media (hover: hover) { :where(.${ITEM_CLASS}:not(:hover):not(:focus-within) .${ACTION_CLASS}:not([aria-pressed="true"])) { opacity: 0; } }
-:where(.${NOTE_CLASS}) { padding: 0.25rem 0.5rem; font-size: 11px; color: ${t.textMuted}; }
-html.sl-larger-text .${ROW_CLASS}, html.sl-larger-text .${NOTE_CLASS} { font-size: 13px !important; line-height: 1.45 !important; }
 `;
 }
 
 const takenFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 export function SnapshotsPanel() {
+  const { Panel } = api.components;
+  return (
+    <Panel title="Snapshots">
+      <SnapshotsBody />
+    </Panel>
+  );
+}
+
+/** How long a mouse click waits for a second one, or null when a double-click
+ *  doesn't rename and a click puts the snapshot back at once. */
+function useDoubleClickWait(): number | null {
+  const read = (): number | null => {
+    if (api.settings.get<unknown>(DOUBLE_CLICK_RENAMES, true) === false) return null;
+    // Settings are stored values that can be anything; only a finite number in range counts.
+    const ms = api.settings.get<unknown>(DOUBLE_CLICK_WAIT, DOUBLE_CLICK_MS);
+    if (typeof ms !== "number" || !Number.isFinite(ms)) return DOUBLE_CLICK_MS;
+    return Math.min(DOUBLE_CLICK_MAX_MS, Math.max(DOUBLE_CLICK_MIN_MS, ms));
+  };
+  const [wait, setWait] = React.useState(read);
+  React.useEffect(
+    () =>
+      api.settings.onChange((key) => {
+        if (key === DOUBLE_CLICK_RENAMES || key === DOUBLE_CLICK_WAIT) setWait(read());
+      }),
+    [],
+  );
+  return wait;
+}
+
+function SnapshotsBody() {
   const useSnapshots = snapshotsStore();
   const snapshots = useSnapshots((s) => s.snapshots);
   const status = useSnapshots((s) => s.status);
@@ -63,85 +112,57 @@ export function SnapshotsPanel() {
   const paramBag = useDevelopStore((s) => s.paramBag);
   const editError = useDevelopStore((s) => s.editError);
   const [renaming, setRenaming] = React.useState<string | null>(null);
+  const doubleClickWait = useDoubleClickWait();
 
-  if (editError) return <div className={NOTE_CLASS}>This photo's edit couldn't be read.</div>;
-  if (!photoId) return <div className={NOTE_CLASS}>No photo open</div>;
+  if (editError) return <Note>This photo's edit couldn't be read.</Note>;
+  if (!photoId) return <Note>No photo open</Note>;
   if (status === "unreadable") {
-    return (
-      <div className={NOTE_CLASS}>
-        This photo's snapshots couldn't be read. Snapshots kept by a newer version of Snapshots need that version.
-      </div>
-    );
+    return <Note>This photo's snapshots couldn't be read. Snapshots kept by a newer version of Snapshots need that version.</Note>;
   }
 
   const shown = { params, paramBag };
   const describe = (key: string) => api.params.get(key);
-  const { Button } = api.ui;
+  const { Button, List } = api.ui;
   return (
     <div className="snapshots-panel">
-      <Button size="sm" variant="secondary" full disabled={status !== "ready"} onClick={take} title="Keep the edit shown as a snapshot">
+      <Button variant="secondary" full disabled={status !== "ready"} onClick={take} title="Keep the edit shown as a snapshot, to come back to it later">
         + Snapshot
       </Button>
-      {status === "ready" && snapshots.length === 0 && (
-        <div className={NOTE_CLASS}>No snapshots yet. Take one to come back to this edit later.</div>
-      )}
+      {status === "ready" && snapshots.length === 0 && <Note>No snapshots yet</Note>}
       {snapshots.length > 0 && (
-        <ol className={LIST_CLASS} aria-label="Snapshots">
-          {snapshots.map((snapshot) => {
-            const changes = diffEdits(shown, snapshot);
-            return (
-              <li key={snapshot.id} className={ITEM_CLASS}>
-                {renaming === snapshot.id ? (
-                  <RenameField snapshot={snapshot} onDone={() => setRenaming(null)} />
-                ) : (
-                  <SnapshotRow
-                    snapshot={snapshot}
-                    current={changes.length === 0}
-                    previewing={previewing === snapshot.id}
-                    detail={changeCount(changes)}
-                    title={describeSnapshot(takenFormat.format(snapshot.taken), changes, describe)}
-                    onRename={() => setRenaming(snapshot.id)}
-                  />
-                )}
-                {canCompare && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className={ACTION_CLASS}
-                    active={compared === snapshot.id}
-                    aria-pressed={compared === snapshot.id}
-                    aria-label={`Compare with “${snapshot.name}”`}
-                    title="Compare the edit shown with this snapshot"
-                    onClick={() => toggleCompare(snapshot.id)}
-                  >
-                    ⇆
-                  </Button>
-                )}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className={ACTION_CLASS}
-                  aria-label={`Rename “${snapshot.name}”`}
-                  title="Rename"
-                  onClick={() => setRenaming(snapshot.id)}
-                >
-                  ✎
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className={ACTION_CLASS}
-                  aria-label={`Delete “${snapshot.name}”`}
-                  title="Delete"
-                  onClick={() => remove(snapshot.id)}
-                >
-                  ✕
-                </Button>
-              </li>
-            );
-          })}
-        </ol>
+        <div className={LIST_CLASS}>
+          <List ariaLabel="Snapshots">
+            {snapshots.map((snapshot) => {
+              const changes = diffEdits(shown, snapshot);
+              return (
+                <SnapshotRow
+                  key={snapshot.id}
+                  snapshot={snapshot}
+                  current={changes.length === 0}
+                  previewing={previewing === snapshot.id}
+                  compared={canCompare ? compared === snapshot.id : null}
+                  detail={changeCount(changes)}
+                  title={describeSnapshot(takenFormat.format(snapshot.taken), changes, describe)}
+                  renaming={renaming === snapshot.id}
+                  onRenamingChange={(open) => setRenaming(open ? snapshot.id : null)}
+                  doubleClickWait={doubleClickWait}
+                />
+              );
+            })}
+          </List>
+        </div>
       )}
+    </div>
+  );
+}
+
+function Note({ children }: { children: string }) {
+  const { Text } = api.ui;
+  return (
+    <div className={NOTE_CLASS}>
+      <Text tone="muted" size="xs">
+        {children}
+      </Text>
     </div>
   );
 }
@@ -151,30 +172,80 @@ interface SnapshotRowProps {
   /** The snapshot is the edit shown. */
   current: boolean;
   previewing: boolean;
+  /** Whether a compare tool shows it as Before; null with no compare tool there. */
+  compared: boolean | null;
   detail: string;
   title: string;
-  onRename(): void;
+  renaming: boolean;
+  onRenamingChange(renaming: boolean): void;
+  /** How long a mouse click waits for a second one; null when a double-click doesn't rename. */
+  doubleClickWait: number | null;
 }
 
 /** A click puts the snapshot back; held past HOLD_MS, the press previews it
- *  instead until it is let go. */
-function SnapshotRow({ snapshot, current, previewing, detail, title, onRename }: SnapshotRowProps) {
+ *  instead until it is let go. While a double-click renames, a mouse click
+ *  waits doubleClickWait for a second one, so renaming never puts it back; a
+ *  keyboard press (detail 0) can't be a double-click and puts it back at once. */
+function SnapshotRow({
+  snapshot,
+  current,
+  previewing,
+  compared,
+  detail,
+  title,
+  renaming,
+  onRenamingChange,
+  doubleClickWait,
+}: SnapshotRowProps) {
   const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const held = React.useRef(false);
+  const pending = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const dropPending = () => {
+    if (pending.current !== null) clearTimeout(pending.current);
+    pending.current = null;
+  };
 
   const letGo = () => {
     if (timer.current !== null) clearTimeout(timer.current);
     timer.current = null;
     if (held.current) preview(null);
   };
-  React.useEffect(() => letGo, []);
+  React.useEffect(
+    () => () => {
+      letGo();
+      dropPending();
+    },
+    [],
+  );
 
+  const actions: ListRowAction[] = [
+    { label: `Rename “${snapshot.name}”`, icon: "✎", title: "Rename", onClick: () => onRenamingChange(true) },
+    { label: `Delete “${snapshot.name}”`, icon: "✕", title: "Delete", danger: true, onClick: () => remove(snapshot.id) },
+  ];
+  if (compared !== null) {
+    actions.unshift({
+      label: `Compare with “${snapshot.name}”`,
+      icon: "⇆",
+      title: "Compare the edit shown with this snapshot",
+      pressed: compared,
+      onClick: () => toggleCompare(snapshot.id),
+    });
+  }
+
+  const { ListRow } = api.ui;
   return (
-    <button
+    <ListRow
+      label={snapshot.name}
+      detail={detail}
+      current={current}
       className={ROW_CLASS}
-      aria-current={current ? "true" : undefined}
       data-previewing={previewing ? "" : undefined}
       title={title}
+      actions={actions}
+      onRename={(name) => rename(snapshot.id, name)}
+      renaming={renaming}
+      onRenamingChange={onRenamingChange}
       onPointerDown={(e) => {
         if (e.button !== 0) return;
         held.current = false;
@@ -187,50 +258,25 @@ function SnapshotRow({ snapshot, current, previewing, detail, title, onRename }:
       onPointerUp={letGo}
       onPointerCancel={letGo}
       onPointerLeave={letGo}
-      onClick={() => {
+      onClick={(e) => {
         if (held.current) {
           held.current = false;
           return;
         }
-        void restore(snapshot.id);
-      }}
-      onDoubleClick={onRename}
-      onKeyDown={(e) => {
-        if (e.key === "F2") {
-          e.preventDefault();
-          onRename();
+        dropPending();
+        if (e.detail >= 2) return;
+        if (e.detail === 0 || doubleClickWait === null) {
+          void restore(snapshot.id);
+          return;
         }
+        pending.current = setTimeout(() => {
+          pending.current = null;
+          void restore(snapshot.id);
+        }, doubleClickWait);
       }}
-    >
-      <span className={LABEL_CLASS}>{snapshot.name}</span>
-      <span className={DETAIL_CLASS}>{detail}</span>
-    </button>
-  );
-}
-
-function RenameField({ snapshot, onDone }: { snapshot: Snapshot; onDone(): void }) {
-  const [name, setName] = React.useState(snapshot.name);
-  const done = React.useRef(false);
-  const finish = (keep: boolean) => {
-    if (done.current) return;
-    done.current = true;
-    if (keep) rename(snapshot.id, name);
-    onDone();
-  };
-  React.useEffect(() => api.ui.onEscape(() => finish(false)), []);
-
-  const { TextInput } = api.ui;
-  return (
-    <TextInput
-      value={name}
-      onChange={setName}
-      autoFocus
-      aria-label="Snapshot name"
-      style={{ flex: 1, minWidth: 0 }}
-      onFocus={(e) => e.currentTarget.select()}
-      onBlur={() => finish(true)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") finish(true);
+      onDoubleClick={(e) => {
+        dropPending();
+        if (doubleClickWait === null) e.preventDefault();
       }}
     />
   );

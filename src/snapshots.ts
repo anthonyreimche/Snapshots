@@ -7,14 +7,19 @@
 // snapshots are stored with it in the project, as JSON in one blob.
 
 import type { DescribeParam } from "./format";
-import type { Edit, EditParams } from "./safelight";
+import type { DevelopParams, EditSnapshot } from "./safelight";
 
+/** A whole edit: core's settings and the extension values it holds. */
+export type Edit = Pick<EditSnapshot, "params" | "paramBag">;
+
+/** Its params hold whatever settings the build that took it knew; core's
+ *  restoreEdit gives the settings an older edit lacks their defaults. */
 export interface Snapshot {
   id: string;
   name: string;
   /** When it was taken, in ms since the epoch. */
   taken: number;
-  params: EditParams;
+  params: DevelopParams;
   paramBag: Readonly<Record<string, unknown>>;
 }
 

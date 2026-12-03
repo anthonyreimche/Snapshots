@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { ParamDescriptor } from "../src/safelight";
+import { descriptor as floatDescriptor, edit, settings } from "./support/fixtures";
 import {
   decodeSnapshots,
   encodeSnapshots,
@@ -14,7 +15,7 @@ import {
 } from "../src/snapshots";
 
 const named = (...names: string[]): Snapshot[] =>
-  names.map((name, i) => ({ id: String(i), name, taken: 0, params: {}, paramBag: {} }));
+  names.map((name, i) => ({ id: String(i), name, taken: 0, params: settings({}), paramBag: {} }));
 
 describe("nextName", () => {
   it("starts at Snapshot 1", () => {
@@ -30,8 +31,7 @@ describe("nextName", () => {
 describe("takeSnapshot", () => {
   it("copies the edit, so a later change to the live edit leaves it alone", () => {
     const curve = [[0, 0], [1, 1]];
-    const edit = { params: { exposure: 1, curve }, paramBag: { "glow.amount": 0.3 } };
-    const snapshot = takeSnapshot(edit, "Warm", "id-1", 42);
+    const snapshot = takeSnapshot(edit({ exposure: 1, curve }, { "glow.amount": 0.3 }), "Warm", "id-1", 42);
     curve.push([0.5, 0.6]);
 
     expect(snapshot).toEqual({
@@ -44,13 +44,13 @@ describe("takeSnapshot", () => {
   });
 
   it("holds an empty bag when the edit holds none", () => {
-    expect(takeSnapshot({ params: {} }, "A", "a", 0).paramBag).toEqual({});
+    expect(takeSnapshot(edit({}), "A", "a", 0).paramBag).toEqual({});
   });
 });
 
 describe("stored snapshots", () => {
   it("read back as written", () => {
-    const snapshots = [takeSnapshot({ params: { exposure: 1 }, paramBag: { "glow.amount": 1 } }, "A", "a", 5)];
+    const snapshots = [takeSnapshot(edit({ exposure: 1 }, { "glow.amount": 1 }), "A", "a", 5)];
     expect(decodeSnapshots(encodeSnapshots(snapshots))).toEqual(snapshots);
   });
 
@@ -74,14 +74,15 @@ describe("stored snapshots", () => {
 });
 
 describe("previewBag", () => {
-  const descriptor = (qualifiedKey: string, value: ParamDescriptor["default"]): ParamDescriptor => ({
-    qualifiedKey,
-    localKey: qualifiedKey.split(".")[1],
-    stageId: qualifiedKey.split(".")[0],
-    stageName: "Stage",
-    extensionName: "Extension",
-    default: value,
-  });
+  const descriptor = (qualifiedKey: string, value: ParamDescriptor["default"]): ParamDescriptor =>
+    floatDescriptor({
+      qualifiedKey,
+      localKey: qualifiedKey.split(".")[1],
+      stageId: qualifiedKey.split(".")[0],
+      stageName: "Stage",
+      extensionName: "Extension",
+      default: value,
+    });
   const descriptors: Record<string, ParamDescriptor> = {
     "glow.amount": descriptor("glow.amount", 0),
     "grain.size": descriptor("grain.size", 1.5),

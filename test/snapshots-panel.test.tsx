@@ -6,11 +6,11 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { COMPARE_REFERENCE, type CompareReference } from "../src/compare";
 import { activate, deactivate } from "../src/index";
-import { ACTION_CLASS, DETAIL_CLASS, HOLD_MS, NOTE_CLASS, ROW_CLASS, SnapshotsPanel } from "../src/SnapshotsPanel";
-import type { ParamDescriptor } from "../src/safelight";
+import { DOUBLE_CLICK_MS, DOUBLE_CLICK_RENAMES, DOUBLE_CLICK_WAIT, HOLD_MS, NOTE_CLASS, ROW_CLASS, SnapshotsPanel, snapshotsCss } from "../src/SnapshotsPanel";
 import { DATA_KEY, decodeSnapshots, encodeSnapshots, takeSnapshot, type Snapshot } from "../src/snapshots";
 import { React } from "../src/rt";
-import { fakeApi, type Rig } from "./support/fake-api";
+import { fakeApi, TOKENS, type Rig } from "./support/fake-api";
+import { descriptor, edit } from "./support/fixtures";
 
 afterEach(() => {
   cleanup();
@@ -18,7 +18,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const GLOW: ParamDescriptor = {
+const GLOW = descriptor({
   qualifiedKey: "glow.amount",
   localKey: "amount",
   stageId: "glow",
@@ -26,7 +26,7 @@ const GLOW: ParamDescriptor = {
   extensionName: "Glow",
   default: 0,
   label: "Amount",
-};
+});
 
 function store(rig: Rig, photoId: string, snapshots: Snapshot[]): void {
   rig.photoData.set(photoId, new Map([[DATA_KEY, encodeSnapshots(snapshots)]]));
@@ -42,13 +42,32 @@ async function mount(rig: Rig): Promise<Rig> {
 }
 
 const rows = () => [...document.querySelectorAll<HTMLButtonElement>(`.${ROW_CLASS}`)];
-const names = () => rows().map((r) => r.firstChild?.textContent);
-const row = (name: string) => rows().find((r) => r.firstChild?.textContent === name)!;
+const labelOf = (r: HTMLElement) => r.querySelector("[data-part=label]")?.textContent;
+const names = () => rows().map(labelOf);
+const row = (name: string) => rows().find((r) => labelOf(r) === name)!;
 const action = (label: string) => screen.getByRole("button", { name: label });
 const takeButton = () => screen.getByRole("button", { name: "+ Snapshot" });
 
-const WARM = takeSnapshot({ params: { exposure: 1, contrast: 0 }, paramBag: { "glow.amount": 0.4 } }, "Warm", "warm", 1);
-const COOL = takeSnapshot({ params: { exposure: 0, contrast: 20 } }, "Cool", "cool", 2);
+const WARM = takeSnapshot(edit({ exposure: 1, contrast: 0 }, { "glow.amount": 0.4 }), "Warm", "warm", 1);
+const COOL = takeSnapshot(edit({ exposure: 0, contrast: 20 }), "Cool", "cool", 2);
+
+describe("the panel's look", () => {
+  it("sits in core's panel body, as Masking and Presets do, with core's full-size button", async () => {
+    await mount(fakeApi());
+    const body = document.querySelector<HTMLElement>("[data-kit=panel]")!;
+    expect(body.dataset.title).toBe("Snapshots");
+    expect(body.querySelector(".snapshots-panel")).toBeTruthy();
+    expect(takeButton().dataset.size).toBeUndefined();
+  });
+
+  it("leaves the body's padding to core's panel", () => {
+    expect(snapshotsCss(TOKENS)).not.toMatch(/:where\(\.snapshots-panel\) \{[^}]*padding/);
+  });
+
+  it("lines its notes up with Presets' and Masking's, at the body's edge", () => {
+    expect(snapshotsCss(TOKENS)).not.toMatch(/:where\(\.snapshots-panel-note\) \{[^}]*padding/);
+  });
+});
 
 describe("opening a photo", () => {
   it("lists its stored snapshots, oldest first", async () => {
@@ -57,11 +76,15 @@ describe("opening a photo", () => {
     await mount(rig);
     expect(names()).toEqual(["Warm", "Cool"]);
     expect(screen.getByRole("list", { name: "Snapshots" })).toBeTruthy();
+    expect(screen.getByRole("list", { name: "Snapshots" }).querySelectorAll("[data-row]")).toHaveLength(2);
   });
 
   it("says when there are none yet, or no photo is open", async () => {
     const rig = await mount(fakeApi());
-    expect(document.querySelector(`.${NOTE_CLASS}`)?.textContent).toMatch(/^No snapshots yet/);
+    expect(document.querySelector(`.${NOTE_CLASS}`)?.textContent).toBe("No snapshots yet");
+    const note = document.querySelector<HTMLElement>(`.${NOTE_CLASS} [data-text]`)!;
+    expect([note.dataset.tone, note.dataset.size]).toEqual(["muted", "xs"]);
+    expect(takeButton().title).toBe("Keep the edit shown as a snapshot, to come back to it later");
     act(() => rig.openPhoto(null));
     expect(document.querySelector(`.${NOTE_CLASS}`)?.textContent).toBe("No photo open");
   });
@@ -115,16 +138,22 @@ describe("taking a snapshot", () => {
 });
 
 describe("row actions", () => {
-  it("are the app's quiet small buttons", async () => {
+  it("are the kit list row's own, named, with a tooltip each and Delete in the danger colour", async () => {
     const rig = fakeApi();
+    rig.registerVariable(COMPARE_REFERENCE, null);
     store(rig, "photo-1", [WARM]);
     await mount(rig);
-    for (const name of ["Rename “Warm”", "Delete “Warm”"]) {
-      const button = screen.getByRole("button", { name });
-      expect(button.dataset.kit).toBe("button");
-      expect(button.dataset.variant).toBe("ghost");
-      expect(button.dataset.size).toBe("sm");
-    }
+    const shown = [...document.querySelectorAll<HTMLButtonElement>("[data-action]")].map((b) => ({
+      name: b.getAttribute("aria-label"),
+      icon: b.textContent,
+      title: b.title,
+      danger: b.dataset.danger !== undefined,
+    }));
+    expect(shown).toEqual([
+      { name: "Compare with “Warm”", icon: "⇆", title: "Compare the edit shown with this snapshot", danger: false },
+      { name: "Rename “Warm”", icon: "✎", title: "Rename", danger: false },
+      { name: "Delete “Warm”", icon: "✕", title: "Delete", danger: true },
+    ]);
   });
 });
 
@@ -138,14 +167,97 @@ describe("putting a snapshot back", () => {
     expect(rig.restored).toEqual([{ edit: { params: WARM.params, paramBag: WARM.paramBag }, label: "Snapshot “Warm”" }]);
   });
 
+  it("puts it back from a mouse click once a double-click's wait has passed", async () => {
+    vi.useFakeTimers();
+    const rig = fakeApi();
+    store(rig, "photo-1", [WARM]);
+    await mount(rig);
+    fireEvent.click(row("Warm"), { detail: 1 });
+    expect(rig.restored).toEqual([]);
+    act(() => vi.advanceTimersByTime(DOUBLE_CLICK_MS));
+    expect(rig.restored.map((r) => r.label)).toEqual(["Snapshot “Warm”"]);
+  });
+
+  it("leaves the edit alone when the click is the start of a double-click to rename", async () => {
+    vi.useFakeTimers();
+    const rig = fakeApi({ params: { exposure: 0.5 } });
+    store(rig, "photo-1", [WARM]);
+    await mount(rig);
+    fireEvent.click(row("Warm"), { detail: 1 });
+    fireEvent.click(row("Warm"), { detail: 2 });
+    fireEvent.doubleClick(row("Warm"), { detail: 2 });
+    act(() => vi.advanceTimersByTime(DOUBLE_CLICK_MS * 4));
+
+    expect(rig.restored).toEqual([]);
+    expect(screen.getByRole("textbox", { name: "Name" })).toBeTruthy();
+  });
+
+  it("waits out Windows' default double-click time, so a slow double-click still only renames", async () => {
+    vi.useFakeTimers();
+    const rig = fakeApi({ params: { exposure: 0.5 } });
+    store(rig, "photo-1", [WARM]);
+    await mount(rig);
+    fireEvent.click(row("Warm"), { detail: 1 });
+    act(() => vi.advanceTimersByTime(450));
+    fireEvent.click(row("Warm"), { detail: 2 });
+    fireEvent.doubleClick(row("Warm"), { detail: 2 });
+    act(() => vi.advanceTimersByTime(DOUBLE_CLICK_MS * 4));
+
+    expect(DOUBLE_CLICK_MS).toBeGreaterThanOrEqual(500);
+    expect(rig.restored).toEqual([]);
+    expect(screen.getByRole("textbox", { name: "Name" })).toBeTruthy();
+  });
+
+  it("waits as long as Preferences sets, for a slower double-click setting", async () => {
+    vi.useFakeTimers();
+    const rig = fakeApi();
+    store(rig, "photo-1", [WARM]);
+    await mount(rig);
+    act(() => rig.setSetting(DOUBLE_CLICK_WAIT, 800));
+    fireEvent.click(row("Warm"), { detail: 1 });
+    act(() => vi.advanceTimersByTime(700));
+    expect(rig.restored).toEqual([]);
+    act(() => vi.advanceTimersByTime(100));
+    expect(rig.restored.map((r) => r.label)).toEqual(["Snapshot “Warm”"]);
+  });
+
+  it("drops a waiting put-back when the panel closes", async () => {
+    vi.useFakeTimers();
+    const rig = fakeApi();
+    store(rig, "photo-1", [WARM]);
+    await mount(rig);
+    fireEvent.click(row("Warm"), { detail: 1 });
+    cleanup();
+    act(() => vi.advanceTimersByTime(DOUBLE_CLICK_MS));
+    expect(rig.restored).toEqual([]);
+  });
+
+  it("with double-click renaming turned off in Preferences, puts it back at once and keeps the name field shut", async () => {
+    vi.useFakeTimers();
+    const rig = fakeApi();
+    store(rig, "photo-1", [WARM]);
+    await mount(rig);
+    act(() => rig.setSetting(DOUBLE_CLICK_RENAMES, false));
+
+    fireEvent.click(row("Warm"), { detail: 1 });
+    expect(rig.restored.map((r) => r.label)).toEqual(["Snapshot “Warm”"]);
+    fireEvent.click(row("Warm"), { detail: 2 });
+    fireEvent.doubleClick(row("Warm"), { detail: 2 });
+    act(() => vi.advanceTimersByTime(DOUBLE_CLICK_MS));
+    expect(rig.restored).toHaveLength(1);
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
   it("marks the snapshot that is the edit shown, and counts what the others would change", async () => {
     const rig = fakeApi({ params: { exposure: 1, contrast: 0 }, paramBag: { "glow.amount": 0.4 }, descriptors: { "glow.amount": GLOW } });
     store(rig, "photo-1", [WARM, COOL]);
     await mount(rig);
 
     expect(row("Warm").getAttribute("aria-current")).toBe("true");
+    expect(row("Warm").closest("li")?.dataset.current).toBe("");
     expect(row("Cool").getAttribute("aria-current")).toBeNull();
-    expect(row("Cool").querySelector(`.${DETAIL_CLASS}`)?.textContent).toBe("3 changes");
+    expect(row("Cool").closest("li")?.dataset.current).toBeUndefined();
+    expect(row("Cool").querySelector("[data-part=detail]")?.textContent).toBe("3 changes");
     expect(row("Cool").title.split("\n").slice(1)).toEqual([
       "Exposure: 1 → 0",
       "Contrast: 0 → 20",
@@ -194,7 +306,7 @@ describe("renaming and deleting", () => {
     store(rig, "photo-1", [WARM]);
     await mount(rig);
     fireEvent.click(action("Rename “Warm”"));
-    const field = screen.getByRole("textbox", { name: "Snapshot name" });
+    const field = screen.getByRole("textbox", { name: "Name" });
     fireEvent.change(field, { target: { value: "  Golden hour " } });
     fireEvent.keyDown(field, { key: "Enter" });
 
@@ -331,8 +443,14 @@ it("offers every row's actions as named buttons", async () => {
   const rig = fakeApi();
   store(rig, "photo-1", [WARM]);
   await mount(rig);
-  expect([...document.querySelectorAll(`.${ACTION_CLASS}`)].map((b) => b.getAttribute("aria-label"))).toEqual([
+  expect([...document.querySelectorAll("[data-action]")].map((b) => b.getAttribute("aria-label"))).toEqual([
     "Rename “Warm”",
     "Delete “Warm”",
   ]);
+});
+
+it("leaves type and the row's tints to the kit, keeping only the held preview's tint", () => {
+  const css = snapshotsCss(TOKENS);
+  expect(css).not.toMatch(/font-size|sl-larger-text|aria-current/);
+  expect(css).toContain(`:where(.${ROW_CLASS}[data-previewing]) { color: ${TOKENS.textPrimary}; background-color: ${TOKENS.surface3}; }`);
 });

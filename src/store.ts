@@ -8,7 +8,7 @@
 
 import { COMPARE_REFERENCE, SOURCE, comparedSnapshot, type CompareReference } from "./compare";
 import { api } from "./rt";
-import type { StoreApi } from "./safelight";
+import type { AppStore } from "./safelight";
 import {
   DATA_KEY,
   decodeSnapshots,
@@ -42,11 +42,11 @@ const INITIAL: SnapshotsState = {
   previewing: null,
 };
 
-let store: StoreApi<SnapshotsState> | null = null;
+let store: AppStore<SnapshotsState> | null = null;
 /** The reference this window set, the only one it clears on leaving the photo. */
 let setHere: { photoId: string; id: string } | null = null;
 
-export function snapshotsStore(): StoreApi<SnapshotsState> {
+export function snapshotsStore(): AppStore<SnapshotsState> {
   if (!store) throw new Error("[snapshots] store used before activate()");
   return store;
 }

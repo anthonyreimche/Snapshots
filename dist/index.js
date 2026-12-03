@@ -117,13 +117,13 @@ function x(e) {
 	let t = e.map((e) => e.name.startsWith(y) ? Number(e.name.slice(9)) : 0).filter((e) => Number.isInteger(e) && e > 0);
 	return `${y}${Math.max(0, ...t) + 1}`;
 }
-function ee(e) {
+function S(e) {
 	return new TextEncoder().encode(JSON.stringify({
 		format: v,
 		snapshots: e
 	}));
 }
-function te(e) {
+function C(e) {
 	if (!e || e.length === 0) return [];
 	let t;
 	try {
@@ -131,9 +131,9 @@ function te(e) {
 	} catch {
 		return null;
 	}
-	return !C(t) || t.format !== v || !Array.isArray(t.snapshots) ? null : t.snapshots.filter(w);
+	return !T(t) || t.format !== v || !Array.isArray(t.snapshots) ? null : t.snapshots.filter(ee);
 }
-function S(e, t, n) {
+function w(e, t, n) {
 	let r = { ...e.paramBag };
 	for (let e of Object.keys(t)) {
 		if (e in r) continue;
@@ -142,45 +142,45 @@ function S(e, t, n) {
 	}
 	return r;
 }
-function C(e) {
+function T(e) {
 	return typeof e == "object" && !!e && !Array.isArray(e);
 }
-function w(e) {
-	return C(e) && typeof e.id == "string" && typeof e.name == "string" && Number.isFinite(e.taken) && C(e.params) && C(e.paramBag);
+function ee(e) {
+	return T(e) && typeof e.id == "string" && typeof e.name == "string" && Number.isFinite(e.taken) && T(e.params) && T(e.paramBag);
 }
 //#endregion
 //#region src/store.ts
-var ne = {
+var te = {
 	photoId: null,
 	snapshots: [],
 	status: "idle",
 	canCompare: !1,
 	reference: null,
 	previewing: null
-}, T = null, E = null;
-function D() {
-	if (!T) throw Error("[snapshots] store used before activate()");
-	return T;
-}
+}, E = null, D = null;
 function O() {
-	T = h.stores.create()(() => ({ ...ne }));
+	if (!E) throw Error("[snapshots] store used before activate()");
+	return E;
+}
+function ne() {
+	E = h.stores.create()(() => ({ ...te }));
 	let t = h.stores.useDevelopStore;
 	k(t.getState().photoId);
 	let n = t.subscribe((e, t) => {
 		e.photoId !== t.photoId && k(e.photoId);
 	}), r = h.variables.subscribe(e, (e) => {
-		D().setState({
+		O().setState({
 			canCompare: !0,
 			reference: e.value
 		});
 	});
 	return () => {
-		n(), r(), F(null), L();
+		n(), r(), F(null), R();
 	};
 }
 function k(e) {
-	L();
-	let t = D();
+	R();
+	let t = O();
 	t.setState({
 		photoId: e,
 		snapshots: [],
@@ -188,7 +188,7 @@ function k(e) {
 		previewing: null
 	}), e && h.develop.getPhotoData(_).then((n) => {
 		if (t.getState().photoId !== e) return;
-		let r = te(n);
+		let r = C(n);
 		t.setState(r ? {
 			snapshots: r,
 			status: "ready"
@@ -198,38 +198,38 @@ function k(e) {
 	});
 }
 function A(e) {
-	let t = D(), { photoId: n, status: r } = t.getState();
-	return r !== "ready" || !n || h.stores.useDevelopStore.getState().photoId !== n ? !1 : (t.setState({ snapshots: e }), h.develop.putPhotoData(_, e.length > 0 ? ee(e) : null), !0);
+	let t = O(), { photoId: n, status: r } = t.getState();
+	return r !== "ready" || !n || h.stores.useDevelopStore.getState().photoId !== n ? !1 : (t.setState({ snapshots: e }), h.develop.putPhotoData(_, e.length > 0 ? S(e) : null), !0);
 }
-var j = (e) => D().getState().snapshots.find((t) => t.id === e);
+var j = (e) => O().getState().snapshots.find((t) => t.id === e);
 function M() {
 	let { params: e, paramBag: t, editError: n } = h.stores.useDevelopStore.getState();
 	if (n) return;
-	let { snapshots: r } = D().getState();
+	let { snapshots: r } = O().getState();
 	A([...r, b({
 		params: e,
 		paramBag: t
 	}, x(r), crypto.randomUUID(), Date.now())]);
 }
-function N(e, t) {
+function re(e, t) {
 	let n = t.trim(), r = j(e);
 	if (!r || !n || n === r.name) return;
 	let i = {
 		...r,
 		name: n
 	};
-	A(D().getState().snapshots.map((t) => t.id === e ? i : t)) && I(e, (e) => ({
+	A(O().getState().snapshots.map((t) => t.id === e ? i : t)) && L(e, (e) => ({
 		...e,
 		label: n
 	}));
 }
-function P(e) {
-	A(D().getState().snapshots.filter((t) => t.id !== e)) && (D().getState().previewing === e && F(null), I(e, () => null), E?.id === e && (E = null));
+function N(e) {
+	A(O().getState().snapshots.filter((t) => t.id !== e)) && (O().getState().previewing === e && F(null), L(e, () => null), D?.id === e && (D = null));
 }
-function re(e) {
+function P(e) {
 	let t = j(e);
 	if (!t) return Promise.resolve();
-	D().setState({ previewing: null });
+	O().setState({ previewing: null });
 	let { params: n, paramBag: r } = t;
 	return h.stores.useDevelopStore.getState().restoreEdit({
 		params: n,
@@ -237,15 +237,15 @@ function re(e) {
 	}, `Snapshot “${t.name}”`);
 }
 function F(e) {
-	let t = D(), n = h.stores.useDevelopStore.getState(), r = e === null ? void 0 : j(e);
-	if (r) t.setState({ previewing: r.id }), n.setPreviewParams(r.params, S(r, n.paramBag, (e) => h.params.get(e)));
+	let t = O(), n = h.stores.useDevelopStore.getState(), r = e === null ? void 0 : j(e);
+	if (r) t.setState({ previewing: r.id }), n.setPreviewParams(r.params, w(r, n.paramBag, (e) => h.params.get(e)));
 	else {
 		if (t.getState().previewing === null) return;
 		t.setState({ previewing: null }), n.setPreviewParams(null);
 	}
 }
-function ie(e) {
-	let n = j(e), { photoId: r } = D().getState();
+function I(e) {
+	let n = j(e), { photoId: r } = O().getState();
 	if (!n || !r) return;
 	let i = !1;
 	h.variables.update("compare.reference", (a) => {
@@ -259,37 +259,43 @@ function ie(e) {
 			params: o,
 			paramBag: s
 		};
-	}).ok && (E = i ? {
+	}).ok && (D = i ? {
 		photoId: r,
 		id: e
 	} : null);
 }
-function I(n, r) {
-	let { reference: i, photoId: a } = D().getState();
+function L(n, r) {
+	let { reference: i, photoId: a } = O().getState();
 	t(i, a) === n && h.variables.update(e, (e) => e && t(e, a) === n ? r(e) : e);
 }
-function L() {
-	let n = E;
-	n && (E = null, h.variables.update(e, (e) => t(e, n.photoId) === n.id ? null : e));
+function R() {
+	let n = D;
+	n && (D = null, h.variables.update(e, (e) => t(e, n.photoId) === n.id ? null : e));
 }
 //#endregion
 //#region src/SnapshotsPanel.tsx
-var R = "snapshots-panel-list", z = "snapshots-panel-item", B = "snapshots-panel-row", V = "snapshots-panel-label", H = "snapshots-panel-detail", U = "snapshots-panel-action", W = "snapshots-panel-note";
+var ie = "snapshots-panel-list", z = "snapshots-panel-row", ae = "snapshots-panel-note", B = 200, V = 900, H = "doubleClickRenames", U = "doubleClickWaitMs", W = { fields: [{
+	key: H,
+	label: "Double-click a snapshot to rename it",
+	hint: "A click then waits a moment before putting the snapshot back. Off, a click puts it back at once; rename with ✎ or F2.",
+	type: "boolean",
+	default: !0
+}, {
+	key: U,
+	label: "Double-click wait (ms)",
+	hint: "How long a click waits for a second one before putting the snapshot back. Match it to the system's double-click speed.",
+	type: "number",
+	default: 500,
+	min: B,
+	max: V,
+	step: 50
+}] };
 function G(e) {
 	return `
-:where(.snapshots-panel) { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.25rem; }
-:where(.${R}) { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; max-height: 20rem; overflow-y: auto; }
-:where(.${z}) { display: flex; align-items: center; gap: 1px; border-radius: 0.25rem; }
-:where(.${z}:hover), :where(.${z}:focus-within) { background-color: ${e.surface3}; }
-:where(.${B}) { display: flex; flex: 1; min-width: 0; align-items: baseline; gap: 0.5rem; border-radius: 0.25rem; padding: 0.25rem 0.5rem; background-color: transparent; font-size: 11px; text-align: left; color: ${e.textSecondary}; cursor: pointer; touch-action: none; }
-:where(.${z}:hover .${B}) { color: ${e.textPrimary}; }
-:where(.${B}[aria-current="true"]) { color: ${e.textPrimary}; box-shadow: inset 2px 0 0 ${e.accent}; }
-:where(.${B}[data-previewing]) { color: ${e.textPrimary}; background-color: ${e.surface3}; }
-:where(.${V}) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-:where(.${H}) { flex: none; color: ${e.textMuted}; font-variant-numeric: tabular-nums; }
-@media (hover: hover) { :where(.${z}:not(:hover):not(:focus-within) .${U}:not([aria-pressed="true"])) { opacity: 0; } }
-:where(.${W}) { padding: 0.25rem 0.5rem; font-size: 11px; color: ${e.textMuted}; }
-html.sl-larger-text .${B}, html.sl-larger-text .${W} { font-size: 13px !important; line-height: 1.45 !important; }
+:where(.snapshots-panel) { display: flex; flex-direction: column; gap: 0.25rem; }
+:where(.${ie}) { max-height: 20rem; overflow-y: auto; }
+:where(.${z}) { touch-action: none; }
+:where(.${z}[data-previewing]) { color: ${e.textPrimary}; background-color: ${e.surface3}; }
 `;
 }
 var K = new Intl.DateTimeFormat(void 0, {
@@ -297,121 +303,123 @@ var K = new Intl.DateTimeFormat(void 0, {
 	timeStyle: "short"
 });
 function q() {
-	let e = D(), r = e((e) => e.snapshots), i = e((e) => e.status), a = e((e) => e.photoId), o = e((e) => e.canCompare), s = e((e) => t(e.reference, e.photoId)), c = e((e) => e.previewing), l = h.stores.useDevelopStore, u = l((e) => e.params), d = l((e) => e.paramBag), g = l((e) => e.editError), [_, v] = m.useState(null);
-	if (g) return /* @__PURE__ */ m.createElement("div", { className: W }, "This photo's edit couldn't be read.");
-	if (!a) return /* @__PURE__ */ m.createElement("div", { className: W }, "No photo open");
-	if (i === "unreadable") return /* @__PURE__ */ m.createElement("div", { className: W }, "This photo's snapshots couldn't be read. Snapshots kept by a newer version of Snapshots need that version.");
-	let y = {
+	let { Panel: e } = h.components;
+	return /* @__PURE__ */ m.createElement(e, { title: "Snapshots" }, /* @__PURE__ */ m.createElement(se, null));
+}
+function oe() {
+	let e = () => {
+		if (h.settings.get("doubleClickRenames", !0) === !1) return null;
+		let e = h.settings.get(U, 500);
+		return typeof e != "number" || !Number.isFinite(e) ? 500 : Math.min(V, Math.max(B, e));
+	}, [t, n] = m.useState(e);
+	return m.useEffect(() => h.settings.onChange((t) => {
+		(t === "doubleClickRenames" || t === "doubleClickWaitMs") && n(e());
+	}), []), t;
+}
+function se() {
+	let e = O(), r = e((e) => e.snapshots), i = e((e) => e.status), a = e((e) => e.photoId), o = e((e) => e.canCompare), s = e((e) => t(e.reference, e.photoId)), c = e((e) => e.previewing), l = h.stores.useDevelopStore, u = l((e) => e.params), d = l((e) => e.paramBag), g = l((e) => e.editError), [_, v] = m.useState(null), y = oe();
+	if (g) return /* @__PURE__ */ m.createElement(J, null, "This photo's edit couldn't be read.");
+	if (!a) return /* @__PURE__ */ m.createElement(J, null, "No photo open");
+	if (i === "unreadable") return /* @__PURE__ */ m.createElement(J, null, "This photo's snapshots couldn't be read. Snapshots kept by a newer version of Snapshots need that version.");
+	let b = {
 		params: u,
 		paramBag: d
-	}, b = (e) => h.params.get(e), { Button: x } = h.ui;
-	return /* @__PURE__ */ m.createElement("div", { className: "snapshots-panel" }, /* @__PURE__ */ m.createElement(x, {
-		size: "sm",
+	}, x = (e) => h.params.get(e), { Button: S, List: C } = h.ui;
+	return /* @__PURE__ */ m.createElement("div", { className: "snapshots-panel" }, /* @__PURE__ */ m.createElement(S, {
 		variant: "secondary",
 		full: !0,
 		disabled: i !== "ready",
 		onClick: M,
-		title: "Keep the edit shown as a snapshot"
-	}, "+ Snapshot"), i === "ready" && r.length === 0 && /* @__PURE__ */ m.createElement("div", { className: "snapshots-panel-note" }, "No snapshots yet. Take one to come back to this edit later."), r.length > 0 && /* @__PURE__ */ m.createElement("ol", {
-		className: "snapshots-panel-list",
-		"aria-label": "Snapshots"
-	}, r.map((e) => {
-		let t = n(y, e);
-		return /* @__PURE__ */ m.createElement("li", {
+		title: "Keep the edit shown as a snapshot, to come back to it later"
+	}, "+ Snapshot"), i === "ready" && r.length === 0 && /* @__PURE__ */ m.createElement(J, null, "No snapshots yet"), r.length > 0 && /* @__PURE__ */ m.createElement("div", { className: "snapshots-panel-list" }, /* @__PURE__ */ m.createElement(C, { ariaLabel: "Snapshots" }, r.map((e) => {
+		let t = n(b, e);
+		return /* @__PURE__ */ m.createElement(ce, {
 			key: e.id,
-			className: "snapshots-panel-item"
-		}, _ === e.id ? /* @__PURE__ */ m.createElement(ae, {
-			snapshot: e,
-			onDone: () => v(null)
-		}) : /* @__PURE__ */ m.createElement(J, {
 			snapshot: e,
 			current: t.length === 0,
 			previewing: c === e.id,
+			compared: o ? s === e.id : null,
 			detail: f(t),
-			title: p(K.format(e.taken), t, b),
-			onRename: () => v(e.id)
-		}), o && /* @__PURE__ */ m.createElement(x, {
-			variant: "ghost",
-			size: "sm",
-			className: "snapshots-panel-action",
-			active: s === e.id,
-			"aria-pressed": s === e.id,
-			"aria-label": `Compare with “${e.name}”`,
-			title: "Compare the edit shown with this snapshot",
-			onClick: () => ie(e.id)
-		}, "⇆"), /* @__PURE__ */ m.createElement(x, {
-			variant: "ghost",
-			size: "sm",
-			className: "snapshots-panel-action",
-			"aria-label": `Rename “${e.name}”`,
-			title: "Rename",
-			onClick: () => v(e.id)
-		}, "✎"), /* @__PURE__ */ m.createElement(x, {
-			variant: "ghost",
-			size: "sm",
-			className: "snapshots-panel-action",
-			"aria-label": `Delete “${e.name}”`,
-			title: "Delete",
-			onClick: () => P(e.id)
-		}, "✕"));
-	})));
+			title: p(K.format(e.taken), t, x),
+			renaming: _ === e.id,
+			onRenamingChange: (t) => v(t ? e.id : null),
+			doubleClickWait: y
+		});
+	}))));
 }
-function J({ snapshot: e, current: t, previewing: n, detail: r, title: i, onRename: a }) {
-	let o = m.useRef(null), s = m.useRef(!1), c = () => {
-		o.current !== null && clearTimeout(o.current), o.current = null, s.current && F(null);
+function J({ children: e }) {
+	let { Text: t } = h.ui;
+	return /* @__PURE__ */ m.createElement("div", { className: ae }, /* @__PURE__ */ m.createElement(t, {
+		tone: "muted",
+		size: "xs"
+	}, e));
+}
+function ce({ snapshot: e, current: t, previewing: n, compared: r, detail: i, title: a, renaming: o, onRenamingChange: s, doubleClickWait: c }) {
+	let l = m.useRef(null), u = m.useRef(!1), d = m.useRef(null), f = () => {
+		d.current !== null && clearTimeout(d.current), d.current = null;
+	}, p = () => {
+		l.current !== null && clearTimeout(l.current), l.current = null, u.current && F(null);
 	};
-	return m.useEffect(() => c, []), /* @__PURE__ */ m.createElement("button", {
-		className: B,
-		"aria-current": t ? "true" : void 0,
+	m.useEffect(() => () => {
+		p(), f();
+	}, []);
+	let g = [{
+		label: `Rename “${e.name}”`,
+		icon: "✎",
+		title: "Rename",
+		onClick: () => s(!0)
+	}, {
+		label: `Delete “${e.name}”`,
+		icon: "✕",
+		title: "Delete",
+		danger: !0,
+		onClick: () => N(e.id)
+	}];
+	r !== null && g.unshift({
+		label: `Compare with “${e.name}”`,
+		icon: "⇆",
+		title: "Compare the edit shown with this snapshot",
+		pressed: r,
+		onClick: () => I(e.id)
+	});
+	let { ListRow: _ } = h.ui;
+	return /* @__PURE__ */ m.createElement(_, {
+		label: e.name,
+		detail: i,
+		current: t,
+		className: z,
 		"data-previewing": n ? "" : void 0,
-		title: i,
+		title: a,
+		actions: g,
+		onRename: (t) => re(e.id, t),
+		renaming: o,
+		onRenamingChange: s,
 		onPointerDown: (t) => {
-			t.button === 0 && (s.current = !1, o.current = setTimeout(() => {
-				o.current = null, s.current = !0, F(e.id);
+			t.button === 0 && (u.current = !1, l.current = setTimeout(() => {
+				l.current = null, u.current = !0, F(e.id);
 			}, 250));
 		},
-		onPointerUp: c,
-		onPointerCancel: c,
-		onPointerLeave: c,
-		onClick: () => {
-			s.current ? s.current = !1 : re(e.id);
+		onPointerUp: p,
+		onPointerCancel: p,
+		onPointerLeave: p,
+		onClick: (t) => {
+			u.current ? u.current = !1 : (f(), !(t.detail >= 2) && (t.detail === 0 || c === null ? P(e.id) : d.current = setTimeout(() => {
+				d.current = null, P(e.id);
+			}, c)));
 		},
-		onDoubleClick: a,
-		onKeyDown: (e) => {
-			e.key === "F2" && (e.preventDefault(), a());
-		}
-	}, /* @__PURE__ */ m.createElement("span", { className: V }, e.name), /* @__PURE__ */ m.createElement("span", { className: H }, r));
-}
-function ae({ snapshot: e, onDone: t }) {
-	let [n, r] = m.useState(e.name), i = m.useRef(!1), a = (r) => {
-		i.current || (i.current = !0, r && N(e.id, n), t());
-	};
-	m.useEffect(() => h.ui.onEscape(() => a(!1)), []);
-	let { TextInput: o } = h.ui;
-	return /* @__PURE__ */ m.createElement(o, {
-		value: n,
-		onChange: r,
-		autoFocus: !0,
-		"aria-label": "Snapshot name",
-		style: {
-			flex: 1,
-			minWidth: 0
-		},
-		onFocus: (e) => e.currentTarget.select(),
-		onBlur: () => a(!0),
-		onKeyDown: (e) => {
-			e.key === "Enter" && a(!0);
+		onDoubleClick: (e) => {
+			f(), c === null && e.preventDefault();
 		}
 	});
 }
 //#endregion
 //#region src/index.tsx
 var Y = "snapshots", X = `${Y}.panel`, Z = `${Y}.styles`, Q = `${Y}.take`, $ = null;
-function oe(e) {
-	g(e), $ = O(), e.registerStylesheet({
+function le(e) {
+	g(e), $ = ne(), e.registerStylesheet({
 		id: Z,
 		css: G(e.ui.tokens)
-	}), e.registerPanel({
+	}), e.registerSettings(W), e.registerPanel({
 		id: X,
 		title: "Snapshots",
 		component: q,
@@ -433,10 +441,10 @@ function oe(e) {
 		}
 	});
 }
-function se() {
+function ue() {
 	$?.(), $ = null;
 }
 //#endregion
-export { Y as EXTENSION_ID, X as PANEL_ID, Z as STYLESHEET_ID, Q as TAKE_ACTION, oe as activate, se as deactivate };
+export { Y as EXTENSION_ID, X as PANEL_ID, Z as STYLESHEET_ID, Q as TAKE_ACTION, le as activate, ue as deactivate };
 
 //# sourceMappingURL=index.js.map

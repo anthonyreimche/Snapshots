@@ -6,7 +6,7 @@
 // Registers the Develop "Snapshots" panel: named edits of the open photo to put
 // back, preview and compare, and a shortcut that takes one.
 
-import { SnapshotsPanel, snapshotsCss } from "./SnapshotsPanel";
+import { SNAPSHOTS_SETTINGS, SnapshotsPanel, snapshotsCss } from "./SnapshotsPanel";
 import { initRuntime } from "./rt";
 import type { SafelightAPI } from "./safelight";
 import { startSnapshots, take } from "./store";
@@ -22,6 +22,7 @@ export function activate(host: SafelightAPI): void {
   initRuntime(host);
   stop = startSnapshots();
   host.registerStylesheet({ id: STYLESHEET_ID, css: snapshotsCss(host.ui.tokens) });
+  host.registerSettings(SNAPSHOTS_SETTINGS);
   host.registerPanel({
     id: PANEL_ID,
     title: "Snapshots",
