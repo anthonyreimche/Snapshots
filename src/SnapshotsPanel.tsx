@@ -71,8 +71,9 @@ const takenFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", ti
 
 export function SnapshotsPanel() {
   const { Panel } = api.components;
+  const t = api.i18n.useT();
   return (
-    <Panel title="Snapshots">
+    <Panel id="Snapshots" title={t("Snapshots")}>
       <SnapshotsBody />
     </Panel>
   );
@@ -113,11 +114,12 @@ function SnapshotsBody() {
   const editError = useDevelopStore((s) => s.editError);
   const [renaming, setRenaming] = React.useState<string | null>(null);
   const doubleClickWait = useDoubleClickWait();
+  const t = api.i18n.useT();
 
-  if (editError) return <Note>This photo's edit couldn't be read.</Note>;
-  if (!photoId) return <Note>No photo open</Note>;
+  if (editError) return <Note>{t("This photo's edit couldn't be read.")}</Note>;
+  if (!photoId) return <Note>{t("No photo open")}</Note>;
   if (status === "unreadable") {
-    return <Note>This photo's snapshots couldn't be read. Snapshots kept by a newer version of Snapshots need that version.</Note>;
+    return <Note>{t("This photo's snapshots couldn't be read. Snapshots kept by a newer version of Snapshots need that version.")}</Note>;
   }
 
   const shown = { params, paramBag };
@@ -125,13 +127,13 @@ function SnapshotsBody() {
   const { Button, List } = api.ui;
   return (
     <div className="snapshots-panel">
-      <Button variant="secondary" full disabled={status !== "ready"} onClick={take} title="Keep the edit shown as a snapshot, to come back to it later">
-        + Snapshot
+      <Button variant="secondary" full disabled={status !== "ready"} onClick={take} title={t("Keep the edit shown as a snapshot, to come back to it later")}>
+        {t("+ Snapshot")}
       </Button>
-      {status === "ready" && snapshots.length === 0 && <Note>No snapshots yet</Note>}
+      {status === "ready" && snapshots.length === 0 && <Note>{t("No snapshots yet")}</Note>}
       {snapshots.length > 0 && (
         <div className={LIST_CLASS}>
-          <List ariaLabel="Snapshots">
+          <List ariaLabel={t("Snapshots")}>
             {snapshots.map((snapshot) => {
               const changes = diffEdits(shown, snapshot);
               return (
@@ -141,8 +143,8 @@ function SnapshotsBody() {
                   current={changes.length === 0}
                   previewing={previewing === snapshot.id}
                   compared={canCompare ? compared === snapshot.id : null}
-                  detail={changeCount(changes)}
-                  title={describeSnapshot(takenFormat.format(snapshot.taken), changes, describe)}
+                  detail={changeCount(changes, t)}
+                  title={describeSnapshot(takenFormat.format(snapshot.taken), changes, describe, t)}
                   renaming={renaming === snapshot.id}
                   onRenamingChange={(open) => setRenaming(open ? snapshot.id : null)}
                   doubleClickWait={doubleClickWait}
@@ -219,15 +221,17 @@ function SnapshotRow({
     [],
   );
 
+  const t = api.i18n.useT();
+  const name = { name: snapshot.name };
   const actions: ListRowAction[] = [
-    { label: `Rename “${snapshot.name}”`, icon: "✎", title: "Rename", onClick: () => onRenamingChange(true) },
-    { label: `Delete “${snapshot.name}”`, icon: "✕", title: "Delete", danger: true, onClick: () => remove(snapshot.id) },
+    { label: t("Rename “{name}”", name), icon: "✎", title: t("Rename"), onClick: () => onRenamingChange(true) },
+    { label: t("Delete “{name}”", name), icon: "✕", title: t("Delete"), danger: true, onClick: () => remove(snapshot.id) },
   ];
   if (compared !== null) {
     actions.unshift({
-      label: `Compare with “${snapshot.name}”`,
+      label: t("Compare with “{name}”", name),
       icon: "⇆",
-      title: "Compare the edit shown with this snapshot",
+      title: t("Compare the edit shown with this snapshot"),
       pressed: compared,
       onClick: () => toggleCompare(snapshot.id),
     });

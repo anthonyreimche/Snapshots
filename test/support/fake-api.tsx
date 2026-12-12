@@ -12,6 +12,7 @@
 
 import * as React from "react";
 import { create, type StoreApi, type UseBoundStore } from "zustand";
+import en from "../../locales/en.json";
 import type {
   ButtonProps,
   DevelopState,
@@ -37,7 +38,7 @@ type FakeDevelop = Pick<DevelopState, "photoId" | "params" | "paramBag" | "editE
 
 type FakeMembers = Pick<
   SafelightAPI,
-  "version" | "extensionId" | "react" | "registerPanel" | "registerStylesheet" | "registerKeybinding" | "registerSettings"
+  "version" | "extensionId" | "react" | "registerPanel" | "registerStylesheet" | "registerKeybinding" | "registerSettings" | "i18n"
 > & {
   components: Pick<SafelightAPI["components"], "Panel">;
   settings: SafelightAPI["settings"];
@@ -78,6 +79,23 @@ export interface Rig {
   setSetting(key: string, value: unknown): void;
   /** Open a photo, as loadEdit does. */
   openPhoto(photoId: string | null, params?: StoredParams, paramBag?: Record<string, unknown>): void;
+  /** Every key the extension asked api.i18n for, in any language. */
+  asked: Set<string>;
+}
+
+/** A locale file's message: text, or plural forms picked by `count`. */
+export type Message = string | Readonly<{ other: string } & Partial<Record<string, string>>>;
+
+/** Fills `{name}` placeholders and picks a plural form the way core does. */
+function format(message: Message, values: Readonly<Record<string, string | number>> | undefined, language: string): string {
+  const count = values?.count;
+  const text =
+    typeof message === "string"
+      ? message
+      : typeof count === "number"
+        ? (message[`=${count}`] ?? message[new Intl.PluralRules(language).select(count)] ?? message.other)
+        : message.other;
+  return text.replace(/\{(\w+)\}/g, (token, name: string) => (values?.[name] === undefined ? token : String(values[name])));
 }
 
 const WRITER = { extension: "snapshots", window: "main" };
@@ -88,13 +106,24 @@ export function fakeApi({
   paramBag = {},
   descriptors = {},
   holdReads = false,
+  language = "en",
+  messages = {},
 }: {
   photoId?: string | null;
   params?: StoredParams;
   paramBag?: Record<string, unknown>;
   descriptors?: Record<string, ParamDescriptor>;
   holdReads?: boolean;
+  language?: string;
+  /** The language's locale file; a key it lacks falls back to en.json, then to the key. */
+  messages?: Readonly<Record<string, Message>>;
 } = {}): Rig {
+  const asked = new Set<string>();
+  const english: Readonly<Record<string, Message>> = en;
+  const t = (key: string, values?: Readonly<Record<string, string | number>>): string => {
+    asked.add(key);
+    return format(messages[key] ?? english[key] ?? key, values, language);
+  };
   const restored: Restored[] = [];
   const previews: Rig["previews"] = [];
   const panels: PanelContribution[] = [];
@@ -252,6 +281,13 @@ export function fakeApi({
     registerStylesheet: (c) => void stylesheets.push(c),
     registerKeybinding: (c) => void keybindings.push(c),
     registerSettings: (c) => void settingsSections.push(c),
+    i18n: {
+      t,
+      useT: () => t,
+      language: () => language,
+      useLanguage: () => language,
+      onChange: () => () => {},
+    },
     components: {
       Panel: ({ title, children }) => (
         <div data-kit="panel" data-title={title}>
@@ -339,6 +375,7 @@ export function fakeApi({
     setSetting,
     openPhoto: (id, p = { exposure: 0, contrast: 0 }, bag = {}) =>
       develop.setState({ photoId: id, params: settings(p), paramBag: bag, editError: null }),
+    asked,
   };
 }
 

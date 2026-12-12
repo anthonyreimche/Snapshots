@@ -53,7 +53,13 @@ function a(e, t) {
 }
 //#endregion
 //#region src/format.ts
-var o = /* @__PURE__ */ new Set([
+var o = { "{count} changes": {
+	one: "{count} change",
+	other: "{count} changes"
+} }, s = new Intl.PluralRules("en"), c = (e, t) => {
+	let n = o[e], r = t?.count;
+	return (n && typeof r == "number" ? n[s.select(r)] ?? n.other : e).replace(/\{(\w+)\}/g, (e, n) => t?.[n] === void 0 ? e : String(t[n]));
+}, l = 12, u = /* @__PURE__ */ new Set([
 	"hsl",
 	"nr",
 	"wb",
@@ -62,48 +68,61 @@ var o = /* @__PURE__ */ new Set([
 	"rgb",
 	"ca"
 ]);
-function s(e) {
-	let t = e.replace(/([a-z\d])([A-Z])/g, "$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2").split(/[\s_-]+/).filter(Boolean).map((e) => o.has(e.toLowerCase()) ? e.toUpperCase() : e.toLowerCase()).map((e) => e.replace(/^colo(?=r)/, "colou")).join(" ");
+function d(e) {
+	let t = e.replace(/([a-z\d])([A-Z])/g, "$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2").split(/[\s_-]+/).filter(Boolean).map((e) => u.has(e.toLowerCase()) ? e.toUpperCase() : e.toLowerCase()).map((e) => e.replace(/^colo(?=r)/, "colou")).join(" ");
 	return t.charAt(0).toUpperCase() + t.slice(1);
 }
-function c(e, t) {
-	if (e.kind === "param") return s(e.key);
+function f(e, t) {
+	if (e.kind === "param") return d(e.key);
 	let n = t(e.key);
-	if (!n) return s(e.key.slice(e.key.lastIndexOf(".") + 1));
-	let r = n.label ?? s(n.localKey);
+	if (!n) return d(e.key.slice(e.key.lastIndexOf(".") + 1));
+	let r = n.label ?? d(n.localKey);
 	return r.startsWith(n.stageName) ? r : `${n.stageName} › ${r}`;
 }
-function l(e, t) {
+function p(e, t) {
 	if (e.kind === "param") return [e.before, e.after];
 	let n = t(e.key)?.default;
 	return [e.before ?? n, e.after ?? n];
 }
-function u(e) {
-	return e == null ? "—" : typeof e == "number" ? String(Math.round(e * 100) / 100) : typeof e == "boolean" ? e ? "On" : "Off" : typeof e == "string" && e.length <= 24 ? e : null;
+function m(e, t) {
+	return e == null ? "—" : typeof e == "number" ? String(Math.round(e * 100) / 100) : typeof e == "boolean" ? t(e ? "On" : "Off") : typeof e == "string" && e.length <= 24 ? e : null;
 }
-function d(e, t) {
-	if (e.kind === "mask") return `${e.name ? `Mask “${e.name}”` : "Mask"} ${e.change}`;
-	let n = c(e, t), [r, i] = l(e, t).map(u);
-	return r === null || i === null ? `${n} edited` : `${n}: ${r} → ${i}`;
+var h = {
+	added: ["Mask added", "Mask “{name}” added"],
+	removed: ["Mask removed", "Mask “{name}” removed"],
+	edited: ["Mask edited", "Mask “{name}” edited"]
+};
+function g(e, t, n = c) {
+	if (e.kind === "mask") {
+		let [t, r] = h[e.change];
+		return e.name ? n(r, { name: e.name }) : n(t);
+	}
+	let r = f(e, t), [i, a] = p(e, t).map((e) => m(e, n));
+	return i === null || a === null ? n("{name} edited", { name: r }) : n("{name}: {before} → {after}", {
+		name: r,
+		before: i,
+		after: a
+	});
 }
-function f(e) {
-	return e.length === 0 ? "" : e.length === 1 ? "1 change" : `${e.length} changes`;
+function _(e, t = c) {
+	return e.length === 0 ? "" : t("{count} changes", { count: e.length });
 }
-function p(e, t, n) {
-	if (t.length === 0) return `Taken ${e}\nThe edit shown`;
-	let r = t.slice(0, 12).map((e) => d(e, n));
-	return t.length > 12 && r.push(`and ${t.length - 12} more`), [`Taken ${e}`, ...r].join("\n");
+function ee(e, t, n, r = c) {
+	let i = r("Taken {date}", { date: e });
+	if (t.length === 0) return `${i}\n${r("The edit shown")}`;
+	let a = t.slice(0, l).map((e) => g(e, n, r));
+	return t.length > l && a.push(r("and {count} more", { count: t.length - l })), [i, ...a].join("\n");
 }
 //#endregion
 //#region src/rt.ts
-var m, h;
-function g(e) {
-	h = e, m = e.react;
+var v, y;
+function b(e) {
+	y = e, v = e.react;
 }
 //#endregion
 //#region src/snapshots.ts
-var _ = "snapshots", v = 1, y = "Snapshot ";
-function b(e, t, n, r) {
+var x = "snapshots", S = 1, C = "Snapshot ";
+function te(e, t, n, r) {
 	let { params: i, paramBag: a = {} } = JSON.parse(JSON.stringify(e));
 	return {
 		id: n,
@@ -113,17 +132,17 @@ function b(e, t, n, r) {
 		paramBag: a
 	};
 }
-function x(e) {
-	let t = e.map((e) => e.name.startsWith(y) ? Number(e.name.slice(9)) : 0).filter((e) => Number.isInteger(e) && e > 0);
-	return `${y}${Math.max(0, ...t) + 1}`;
+function ne(e) {
+	let t = e.map((e) => e.name.startsWith(C) ? Number(e.name.slice(9)) : 0).filter((e) => Number.isInteger(e) && e > 0);
+	return `${C}${Math.max(0, ...t) + 1}`;
 }
-function S(e) {
+function w(e) {
 	return new TextEncoder().encode(JSON.stringify({
-		format: v,
+		format: S,
 		snapshots: e
 	}));
 }
-function C(e) {
+function T(e) {
 	if (!e || e.length === 0) return [];
 	let t;
 	try {
@@ -131,9 +150,9 @@ function C(e) {
 	} catch {
 		return null;
 	}
-	return !T(t) || t.format !== v || !Array.isArray(t.snapshots) ? null : t.snapshots.filter(ee);
+	return !D(t) || t.format !== S || !Array.isArray(t.snapshots) ? null : t.snapshots.filter(re);
 }
-function w(e, t, n) {
+function E(e, t, n) {
 	let r = { ...e.paramBag };
 	for (let e of Object.keys(t)) {
 		if (e in r) continue;
@@ -142,53 +161,53 @@ function w(e, t, n) {
 	}
 	return r;
 }
-function T(e) {
+function D(e) {
 	return typeof e == "object" && !!e && !Array.isArray(e);
 }
-function ee(e) {
-	return T(e) && typeof e.id == "string" && typeof e.name == "string" && Number.isFinite(e.taken) && T(e.params) && T(e.paramBag);
+function re(e) {
+	return D(e) && typeof e.id == "string" && typeof e.name == "string" && Number.isFinite(e.taken) && D(e.params) && D(e.paramBag);
 }
 //#endregion
 //#region src/store.ts
-var te = {
+var ie = {
 	photoId: null,
 	snapshots: [],
 	status: "idle",
 	canCompare: !1,
 	reference: null,
 	previewing: null
-}, E = null, D = null;
-function O() {
-	if (!E) throw Error("[snapshots] store used before activate()");
-	return E;
+}, O = null, k = null;
+function A() {
+	if (!O) throw Error("[snapshots] store used before activate()");
+	return O;
 }
-function ne() {
-	E = h.stores.create()(() => ({ ...te }));
-	let t = h.stores.useDevelopStore;
-	k(t.getState().photoId);
+function j() {
+	O = y.stores.create()(() => ({ ...ie }));
+	let t = y.stores.useDevelopStore;
+	M(t.getState().photoId);
 	let n = t.subscribe((e, t) => {
-		e.photoId !== t.photoId && k(e.photoId);
-	}), r = h.variables.subscribe(e, (e) => {
-		O().setState({
+		e.photoId !== t.photoId && M(e.photoId);
+	}), r = y.variables.subscribe(e, (e) => {
+		A().setState({
 			canCompare: !0,
 			reference: e.value
 		});
 	});
 	return () => {
-		n(), r(), F(null), R();
+		n(), r(), L(null), z();
 	};
 }
-function k(e) {
-	R();
-	let t = O();
+function M(e) {
+	z();
+	let t = A();
 	t.setState({
 		photoId: e,
 		snapshots: [],
 		status: e ? "loading" : "idle",
 		previewing: null
-	}), e && h.develop.getPhotoData(_).then((n) => {
+	}), e && y.develop.getPhotoData(x).then((n) => {
 		if (t.getState().photoId !== e) return;
-		let r = C(n);
+		let r = T(n);
 		t.setState(r ? {
 			snapshots: r,
 			status: "ready"
@@ -197,58 +216,58 @@ function k(e) {
 		t.getState().photoId === e && t.setState({ status: "unreadable" });
 	});
 }
-function A(e) {
-	let t = O(), { photoId: n, status: r } = t.getState();
-	return r !== "ready" || !n || h.stores.useDevelopStore.getState().photoId !== n ? !1 : (t.setState({ snapshots: e }), h.develop.putPhotoData(_, e.length > 0 ? S(e) : null), !0);
+function N(e) {
+	let t = A(), { photoId: n, status: r } = t.getState();
+	return r !== "ready" || !n || y.stores.useDevelopStore.getState().photoId !== n ? !1 : (t.setState({ snapshots: e }), y.develop.putPhotoData(x, e.length > 0 ? w(e) : null), !0);
 }
-var j = (e) => O().getState().snapshots.find((t) => t.id === e);
-function M() {
-	let { params: e, paramBag: t, editError: n } = h.stores.useDevelopStore.getState();
+var P = (e) => A().getState().snapshots.find((t) => t.id === e);
+function F() {
+	let { params: e, paramBag: t, editError: n } = y.stores.useDevelopStore.getState();
 	if (n) return;
-	let { snapshots: r } = O().getState();
-	A([...r, b({
+	let { snapshots: r } = A().getState();
+	N([...r, te({
 		params: e,
 		paramBag: t
-	}, x(r), crypto.randomUUID(), Date.now())]);
+	}, ne(r), crypto.randomUUID(), Date.now())]);
 }
-function re(e, t) {
-	let n = t.trim(), r = j(e);
+function ae(e, t) {
+	let n = t.trim(), r = P(e);
 	if (!r || !n || n === r.name) return;
 	let i = {
 		...r,
 		name: n
 	};
-	A(O().getState().snapshots.map((t) => t.id === e ? i : t)) && L(e, (e) => ({
+	N(A().getState().snapshots.map((t) => t.id === e ? i : t)) && R(e, (e) => ({
 		...e,
 		label: n
 	}));
 }
-function N(e) {
-	A(O().getState().snapshots.filter((t) => t.id !== e)) && (O().getState().previewing === e && F(null), L(e, () => null), D?.id === e && (D = null));
+function oe(e) {
+	N(A().getState().snapshots.filter((t) => t.id !== e)) && (A().getState().previewing === e && L(null), R(e, () => null), k?.id === e && (k = null));
 }
-function P(e) {
-	let t = j(e);
+function I(e) {
+	let t = P(e);
 	if (!t) return Promise.resolve();
-	O().setState({ previewing: null });
+	A().setState({ previewing: null });
 	let { params: n, paramBag: r } = t;
-	return h.stores.useDevelopStore.getState().restoreEdit({
+	return y.stores.useDevelopStore.getState().restoreEdit({
 		params: n,
 		paramBag: r
 	}, `Snapshot “${t.name}”`);
 }
-function F(e) {
-	let t = O(), n = h.stores.useDevelopStore.getState(), r = e === null ? void 0 : j(e);
-	if (r) t.setState({ previewing: r.id }), n.setPreviewParams(r.params, w(r, n.paramBag, (e) => h.params.get(e)));
+function L(e) {
+	let t = A(), n = y.stores.useDevelopStore.getState(), r = e === null ? void 0 : P(e);
+	if (r) t.setState({ previewing: r.id }), n.setPreviewParams(r.params, E(r, n.paramBag, (e) => y.params.get(e)));
 	else {
 		if (t.getState().previewing === null) return;
 		t.setState({ previewing: null }), n.setPreviewParams(null);
 	}
 }
-function I(e) {
-	let n = j(e), { photoId: r } = O().getState();
+function se(e) {
+	let n = P(e), { photoId: r } = A().getState();
 	if (!n || !r) return;
 	let i = !1;
-	h.variables.update("compare.reference", (a) => {
+	y.variables.update("compare.reference", (a) => {
 		if (i = t(a, r) !== e, !i) return null;
 		let { params: o, paramBag: s } = n;
 		return {
@@ -259,152 +278,155 @@ function I(e) {
 			params: o,
 			paramBag: s
 		};
-	}).ok && (D = i ? {
+	}).ok && (k = i ? {
 		photoId: r,
 		id: e
 	} : null);
 }
-function L(n, r) {
-	let { reference: i, photoId: a } = O().getState();
-	t(i, a) === n && h.variables.update(e, (e) => e && t(e, a) === n ? r(e) : e);
+function R(n, r) {
+	let { reference: i, photoId: a } = A().getState();
+	t(i, a) === n && y.variables.update(e, (e) => e && t(e, a) === n ? r(e) : e);
 }
-function R() {
-	let n = D;
-	n && (D = null, h.variables.update(e, (e) => t(e, n.photoId) === n.id ? null : e));
+function z() {
+	let n = k;
+	n && (k = null, y.variables.update(e, (e) => t(e, n.photoId) === n.id ? null : e));
 }
 //#endregion
 //#region src/SnapshotsPanel.tsx
-var ie = "snapshots-panel-list", z = "snapshots-panel-row", ae = "snapshots-panel-note", B = 200, V = 900, H = "doubleClickRenames", U = "doubleClickWaitMs", W = { fields: [{
-	key: H,
+var B = "snapshots-panel-list", V = "snapshots-panel-row", H = "snapshots-panel-note", U = 200, W = 900, G = "doubleClickRenames", K = "doubleClickWaitMs", ce = { fields: [{
+	key: G,
 	label: "Double-click a snapshot to rename it",
 	hint: "A click then waits a moment before putting the snapshot back. Off, a click puts it back at once; rename with ✎ or F2.",
 	type: "boolean",
 	default: !0
 }, {
-	key: U,
+	key: K,
 	label: "Double-click wait (ms)",
 	hint: "How long a click waits for a second one before putting the snapshot back. Match it to the system's double-click speed.",
 	type: "number",
 	default: 500,
-	min: B,
-	max: V,
+	min: U,
+	max: W,
 	step: 50
 }] };
-function G(e) {
+function le(e) {
 	return `
 :where(.snapshots-panel) { display: flex; flex-direction: column; gap: 0.25rem; }
-:where(.${ie}) { max-height: 20rem; overflow-y: auto; }
-:where(.${z}) { touch-action: none; }
-:where(.${z}[data-previewing]) { color: ${e.textPrimary}; background-color: ${e.surface3}; }
+:where(.${B}) { max-height: 20rem; overflow-y: auto; }
+:where(.${V}) { touch-action: none; }
+:where(.${V}[data-previewing]) { color: ${e.textPrimary}; background-color: ${e.surface3}; }
 `;
 }
-var K = new Intl.DateTimeFormat(void 0, {
+var ue = new Intl.DateTimeFormat(void 0, {
 	dateStyle: "medium",
 	timeStyle: "short"
 });
-function q() {
-	let { Panel: e } = h.components;
-	return /* @__PURE__ */ m.createElement(e, { title: "Snapshots" }, /* @__PURE__ */ m.createElement(se, null));
+function de() {
+	let { Panel: e } = y.components, t = y.i18n.useT();
+	return /* @__PURE__ */ v.createElement(e, {
+		id: "Snapshots",
+		title: t("Snapshots")
+	}, /* @__PURE__ */ v.createElement(q, null));
 }
-function oe() {
+function fe() {
 	let e = () => {
-		if (h.settings.get("doubleClickRenames", !0) === !1) return null;
-		let e = h.settings.get(U, 500);
-		return typeof e != "number" || !Number.isFinite(e) ? 500 : Math.min(V, Math.max(B, e));
-	}, [t, n] = m.useState(e);
-	return m.useEffect(() => h.settings.onChange((t) => {
+		if (y.settings.get("doubleClickRenames", !0) === !1) return null;
+		let e = y.settings.get(K, 500);
+		return typeof e != "number" || !Number.isFinite(e) ? 500 : Math.min(W, Math.max(U, e));
+	}, [t, n] = v.useState(e);
+	return v.useEffect(() => y.settings.onChange((t) => {
 		(t === "doubleClickRenames" || t === "doubleClickWaitMs") && n(e());
 	}), []), t;
 }
-function se() {
-	let e = O(), r = e((e) => e.snapshots), i = e((e) => e.status), a = e((e) => e.photoId), o = e((e) => e.canCompare), s = e((e) => t(e.reference, e.photoId)), c = e((e) => e.previewing), l = h.stores.useDevelopStore, u = l((e) => e.params), d = l((e) => e.paramBag), g = l((e) => e.editError), [_, v] = m.useState(null), y = oe();
-	if (g) return /* @__PURE__ */ m.createElement(J, null, "This photo's edit couldn't be read.");
-	if (!a) return /* @__PURE__ */ m.createElement(J, null, "No photo open");
-	if (i === "unreadable") return /* @__PURE__ */ m.createElement(J, null, "This photo's snapshots couldn't be read. Snapshots kept by a newer version of Snapshots need that version.");
+function q() {
+	let e = A(), r = e((e) => e.snapshots), i = e((e) => e.status), a = e((e) => e.photoId), o = e((e) => e.canCompare), s = e((e) => t(e.reference, e.photoId)), c = e((e) => e.previewing), l = y.stores.useDevelopStore, u = l((e) => e.params), d = l((e) => e.paramBag), f = l((e) => e.editError), [p, m] = v.useState(null), h = fe(), g = y.i18n.useT();
+	if (f) return /* @__PURE__ */ v.createElement(J, null, g("This photo's edit couldn't be read."));
+	if (!a) return /* @__PURE__ */ v.createElement(J, null, g("No photo open"));
+	if (i === "unreadable") return /* @__PURE__ */ v.createElement(J, null, g("This photo's snapshots couldn't be read. Snapshots kept by a newer version of Snapshots need that version."));
 	let b = {
 		params: u,
 		paramBag: d
-	}, x = (e) => h.params.get(e), { Button: S, List: C } = h.ui;
-	return /* @__PURE__ */ m.createElement("div", { className: "snapshots-panel" }, /* @__PURE__ */ m.createElement(S, {
+	}, x = (e) => y.params.get(e), { Button: S, List: C } = y.ui;
+	return /* @__PURE__ */ v.createElement("div", { className: "snapshots-panel" }, /* @__PURE__ */ v.createElement(S, {
 		variant: "secondary",
 		full: !0,
 		disabled: i !== "ready",
-		onClick: M,
-		title: "Keep the edit shown as a snapshot, to come back to it later"
-	}, "+ Snapshot"), i === "ready" && r.length === 0 && /* @__PURE__ */ m.createElement(J, null, "No snapshots yet"), r.length > 0 && /* @__PURE__ */ m.createElement("div", { className: "snapshots-panel-list" }, /* @__PURE__ */ m.createElement(C, { ariaLabel: "Snapshots" }, r.map((e) => {
+		onClick: F,
+		title: g("Keep the edit shown as a snapshot, to come back to it later")
+	}, g("+ Snapshot")), i === "ready" && r.length === 0 && /* @__PURE__ */ v.createElement(J, null, g("No snapshots yet")), r.length > 0 && /* @__PURE__ */ v.createElement("div", { className: "snapshots-panel-list" }, /* @__PURE__ */ v.createElement(C, { ariaLabel: g("Snapshots") }, r.map((e) => {
 		let t = n(b, e);
-		return /* @__PURE__ */ m.createElement(ce, {
+		return /* @__PURE__ */ v.createElement(pe, {
 			key: e.id,
 			snapshot: e,
 			current: t.length === 0,
 			previewing: c === e.id,
 			compared: o ? s === e.id : null,
-			detail: f(t),
-			title: p(K.format(e.taken), t, x),
-			renaming: _ === e.id,
-			onRenamingChange: (t) => v(t ? e.id : null),
-			doubleClickWait: y
+			detail: _(t, g),
+			title: ee(ue.format(e.taken), t, x, g),
+			renaming: p === e.id,
+			onRenamingChange: (t) => m(t ? e.id : null),
+			doubleClickWait: h
 		});
 	}))));
 }
 function J({ children: e }) {
-	let { Text: t } = h.ui;
-	return /* @__PURE__ */ m.createElement("div", { className: ae }, /* @__PURE__ */ m.createElement(t, {
+	let { Text: t } = y.ui;
+	return /* @__PURE__ */ v.createElement("div", { className: H }, /* @__PURE__ */ v.createElement(t, {
 		tone: "muted",
 		size: "xs"
 	}, e));
 }
-function ce({ snapshot: e, current: t, previewing: n, compared: r, detail: i, title: a, renaming: o, onRenamingChange: s, doubleClickWait: c }) {
-	let l = m.useRef(null), u = m.useRef(!1), d = m.useRef(null), f = () => {
+function pe({ snapshot: e, current: t, previewing: n, compared: r, detail: i, title: a, renaming: o, onRenamingChange: s, doubleClickWait: c }) {
+	let l = v.useRef(null), u = v.useRef(!1), d = v.useRef(null), f = () => {
 		d.current !== null && clearTimeout(d.current), d.current = null;
 	}, p = () => {
-		l.current !== null && clearTimeout(l.current), l.current = null, u.current && F(null);
+		l.current !== null && clearTimeout(l.current), l.current = null, u.current && L(null);
 	};
-	m.useEffect(() => () => {
+	v.useEffect(() => () => {
 		p(), f();
 	}, []);
-	let g = [{
-		label: `Rename “${e.name}”`,
+	let m = y.i18n.useT(), h = { name: e.name }, g = [{
+		label: m("Rename “{name}”", h),
 		icon: "✎",
-		title: "Rename",
+		title: m("Rename"),
 		onClick: () => s(!0)
 	}, {
-		label: `Delete “${e.name}”`,
+		label: m("Delete “{name}”", h),
 		icon: "✕",
-		title: "Delete",
+		title: m("Delete"),
 		danger: !0,
-		onClick: () => N(e.id)
+		onClick: () => oe(e.id)
 	}];
 	r !== null && g.unshift({
-		label: `Compare with “${e.name}”`,
+		label: m("Compare with “{name}”", h),
 		icon: "⇆",
-		title: "Compare the edit shown with this snapshot",
+		title: m("Compare the edit shown with this snapshot"),
 		pressed: r,
-		onClick: () => I(e.id)
+		onClick: () => se(e.id)
 	});
-	let { ListRow: _ } = h.ui;
-	return /* @__PURE__ */ m.createElement(_, {
+	let { ListRow: _ } = y.ui;
+	return /* @__PURE__ */ v.createElement(_, {
 		label: e.name,
 		detail: i,
 		current: t,
-		className: z,
+		className: V,
 		"data-previewing": n ? "" : void 0,
 		title: a,
 		actions: g,
-		onRename: (t) => re(e.id, t),
+		onRename: (t) => ae(e.id, t),
 		renaming: o,
 		onRenamingChange: s,
 		onPointerDown: (t) => {
 			t.button === 0 && (u.current = !1, l.current = setTimeout(() => {
-				l.current = null, u.current = !0, F(e.id);
+				l.current = null, u.current = !0, L(e.id);
 			}, 250));
 		},
 		onPointerUp: p,
 		onPointerCancel: p,
 		onPointerLeave: p,
 		onClick: (t) => {
-			u.current ? u.current = !1 : (f(), !(t.detail >= 2) && (t.detail === 0 || c === null ? P(e.id) : d.current = setTimeout(() => {
-				d.current = null, P(e.id);
+			u.current ? u.current = !1 : (f(), !(t.detail >= 2) && (t.detail === 0 || c === null ? I(e.id) : d.current = setTimeout(() => {
+				d.current = null, I(e.id);
 			}, c)));
 		},
 		onDoubleClick: (e) => {
@@ -415,14 +437,14 @@ function ce({ snapshot: e, current: t, previewing: n, compared: r, detail: i, ti
 //#endregion
 //#region src/index.tsx
 var Y = "snapshots", X = `${Y}.panel`, Z = `${Y}.styles`, Q = `${Y}.take`, $ = null;
-function le(e) {
-	g(e), $ = ne(), e.registerStylesheet({
+function me(e) {
+	b(e), $ = j(), e.registerStylesheet({
 		id: Z,
-		css: G(e.ui.tokens)
-	}), e.registerSettings(W), e.registerPanel({
+		css: le(e.ui.tokens)
+	}), e.registerSettings(ce), e.registerPanel({
 		id: X,
 		title: "Snapshots",
-		component: q,
+		component: de,
 		defaultDock: {
 			module: "develop",
 			direction: "left",
@@ -437,14 +459,14 @@ function le(e) {
 		category: "Develop",
 		defaultCombo: "Ctrl+N",
 		handler: () => {
-			e.navigation.current() === "develop" && M();
+			e.navigation.current() === "develop" && F();
 		}
 	});
 }
-function ue() {
+function he() {
 	$?.(), $ = null;
 }
 //#endregion
-export { Y as EXTENSION_ID, X as PANEL_ID, Z as STYLESHEET_ID, Q as TAKE_ACTION, le as activate, ue as deactivate };
+export { Y as EXTENSION_ID, X as PANEL_ID, Z as STYLESHEET_ID, Q as TAKE_ACTION, me as activate, he as deactivate };
 
 //# sourceMappingURL=index.js.map

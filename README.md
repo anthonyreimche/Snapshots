@@ -28,7 +28,11 @@ Snapshots are kept per photo in the project's `.safelight` folder, so a virtual
 copy has its own. They aren't part of the edit itself: copying settings,
 presets and exports leave them out.
 
-Needs Safelight 3.2.9 or later.
+Needs Safelight 3.2.11 or later.
+
+## Languages
+
+From 1.1.0, on Safelight 3.2.11 or newer, the panel, its shortcut and Preferences ▸ Snapshots follow Safelight's language: English, French, German, Simplified Chinese and Traditional Chinese. The translations are in `locales/`, keyed by the English text; `en.json` holds only the English plural forms. Snapshot names and Undo's step names stay as they were saved, and the setting names a hover lists stay in English.
 
 ## Development
 
